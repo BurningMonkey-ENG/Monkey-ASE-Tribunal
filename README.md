@@ -27,6 +27,18 @@ Models are reached through [OpenRouter](https://openrouter.ai), so nothing runs 
 | `src/tribunal/` | The program |
 | `tests/` | Tests |
 | `runs/` | Transcripts of each run (one folder per run) |
+| `docs/code-map/` | A map of what each file and function does, and what uses what |
+| `CHANGELOG.md` | What changed in each version, in plain language |
+
+## What works today
+
+| Part | State |
+|---|---|
+| Case, persona and format prompts | Written |
+| Loading the personas | Works, with tests |
+| Loading the case, the formats and `config.yaml` | Not built yet |
+| Calling the models through OpenRouter | Not built yet |
+| Checking answers and saving transcripts | Not built yet |
 
 ## Setup
 
@@ -48,3 +60,12 @@ _The pipeline is being built. Run instructions will go here._
 ```bash
 pytest
 ```
+
+## Making a change
+
+1. Find the file in the [code map](docs/code-map/README.md). Open `docs/code-map/index.html` in a browser and read the notes for what you will change.
+2. Make the change on a branch, with a test if it changes the program.
+3. Run `pytest`.
+4. If people who use the program would notice the change, add a line to [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
+5. If files or functions were added, removed or changed, [update the code map](docs/code-map/README.md#updating-it).
+6. Open a pull request.
