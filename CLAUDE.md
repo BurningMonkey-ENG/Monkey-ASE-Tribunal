@@ -28,3 +28,6 @@ A course project (ASE, "Tribunal"). Several LLMs play personas from the Jon Snow
 - The OpenRouter key comes from the `OPENROUTER_API_KEY` environment variable (`.env`). Never commit it.
 - Tests must not call the real API: mock the client.
 - Commit messages say what changed, in a full phrase.
+- Read `docs/code-map/notes.json` before you change a file. It says what each part does and what to watch out for.
+- In the same pull request as a code change, update the code map (steps in `docs/code-map/README.md`) and the "What works today" table in `README.md`.
+- Add changes that users would notice to `CHANGELOG.md` under "Unreleased". Write for someone who runs the program and doesn't read the code: say what they can do now or must do differently. Leave out function names and internal refactors.

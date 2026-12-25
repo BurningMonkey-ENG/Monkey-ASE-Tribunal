@@ -1,0 +1,151 @@
+{
+  "src_tribunal_init": {
+    "kind": "Package marker",
+    "what": "Makes src/tribunal/ importable and holds the version number.",
+    "why": "Without it, setuptools would not find the package, so the program and its tests could not import it.",
+    "gotcha": "The version is written here and in pyproject.toml. Change both together."
+  },
+  "src_tribunal_prompts": {
+    "kind": "Module of plain functions",
+    "what": "Finds the prompts/ folder and turns persona files into Persona objects.",
+    "why": "It is the only door between the prompt files and the code. If it breaks, no advocate or judge can be given a role.",
+    "gotcha": "Its opening comment says it also loads the format and case files. It does not yet. Also, it finds prompts/ relative to the source folder, so install with pip install -e; a normal install would look in the wrong place."
+  },
+  "src_tribunal_prompts_persona": {
+    "kind": "Dataclass",
+    "what": "One persona in memory: id, role, body (the prompt text) and meta (every metadata field from the file).",
+    "why": "It keeps the prompt text apart from the metadata, so the metadata is not sent to the model by mistake.",
+    "gotcha": "Only id and role have their own field. Read the rest from meta, for example meta[\"title\"] for a judge or meta[\"side\"] for an advocate."
+  },
+  "src_tribunal_prompts_parse_persona": {
+    "kind": "Pure function: text in, metadata and body out",
+    "what": "Splits a persona file at its --- lines. A file with no metadata block is returned whole, as the body.",
+    "why": "Metadata must be removed before a prompt is sent. If this fails, the model reads lines such as 'role: judge' as part of its instructions.",
+    "when": "Runs once for each persona file that is loaded.",
+    "gotcha": "If the closing --- is missing, it raises a ValueError instead of guessing where the prompt starts."
+  },
+  "src_tribunal_prompts_load_persona": {
+    "kind": "Function that reads one file",
+    "what": "Reads one persona file as UTF-8 and returns a Persona. If the file gives no id, the file name is used. If it gives no role, the role is empty.",
+    "why": "It is the only function that opens persona files, so a change to how they are stored needs an edit in one place.",
+    "when": "Called by load_personas for every .md file in the chosen folder."
+  },
+  "src_tribunal_prompts_load_personas": {
+    "kind": "Function that reads a folder",
+    "what": "Loads every advocate or every judge, sorted by file name.",
+    "why": "A new persona only needs a new file in the folder. Nothing has to be registered in the code.",
+    "when": "Only the tests call it today. The tribunal run will start from it.",
+    "gotcha": "The kind must be exactly 'advocates' or 'judges'. A wrong word, such as 'judge', returns an empty list and no error."
+  },
+  "tests_test_prompts": {
+    "kind": "pytest file",
+    "what": "Holds the three tests for loading personas.",
+    "why": "These are the only tests so far. They run without a key and cost nothing."
+  },
+  "tests_test_prompts_test_parse_persona_strips_metadata": {
+    "kind": "Test",
+    "what": "Gives parse_persona a short file with metadata and checks that the fields and the prompt text come out separately.",
+    "why": "If this fails, metadata could leak into what the model reads."
+  },
+  "tests_test_prompts_test_parse_persona_without_metadata": {
+    "kind": "Test",
+    "what": "Checks that a file with no metadata block is kept whole.",
+    "why": "If this fails, a plain prompt file could lose text or be rejected."
+  },
+  "tests_test_prompts_test_all_personas_load": {
+    "kind": "Test that reads the real prompt files",
+    "what": "Loads the real files and checks for the four advocates by id, for three judges, and that no prompt still starts with ---.",
+    "why": "It catches a persona file that was deleted, renamed or badly edited.",
+    "gotcha": "It counts the judges but does not check their ids. Adding a persona makes it fail until you update it."
+  },
+  "jon_snow": {
+    "kind": "Advocate, defense",
+    "what": "Jon Snow defends himself: the killing was a tragic last resort to protect people from a danger he could see coming.",
+    "why": "He is the only advocate who speaks from what he personally saw and knew, which is what the judges must rule on.",
+    "gotcha": "He must admit there was no trial and that he deceived her. He may not claim to know what Daenerys would have done."
+  },
+  "tyrion_lannister": {
+    "kind": "Advocate, defense",
+    "what": "Tyrion speaks for Jon. He compares what would likely happen if Jon acted and if he did nothing.",
+    "why": "He gives the defense its argument from outcomes, beside Jon's argument from duty.",
+    "gotcha": "He must own his part in raising Daenerys to power, and may not present imagined deaths as facts."
+  },
+  "daenerys_targaryen": {
+    "kind": "Advocate, prosecution",
+    "what": "Daenerys argues about her own killing: a private execution that nobody authorized, based on guesses.",
+    "why": "She separates two questions: was King's Landing wrong, and did that give Jon the right to kill?",
+    "gotcha": "She may not deny that King's Landing was destroyed, or say that freeing people cancels later wrongs."
+  },
+  "grey_worm": {
+    "kind": "Advocate, prosecution",
+    "what": "Grey Worm speaks for Daenerys: a follower may not kill his ruler out of grief, fear or a guess.",
+    "why": "He makes the defense prove the killing was necessary, so the judges do not hear fear treated as proof.",
+    "gotcha": "He arrested Jon after the killing, so the arrest is background only and may not be used as evidence."
+  },
+  "judge_a_duty_and_right": {
+    "kind": "Judge, based on Kant",
+    "what": "Rules on the general rule Jon followed, respect for every person, and lawful authority.",
+    "why": "This judge gives a good result the least weight: it cannot make a forbidden rule right.",
+    "gotcha": "The id inside the file is judge_a, but config.yaml uses the file name. The judge is not Kant and may not claim to give his verdict."
+  },
+  "judge_b_harm_and_liberty": {
+    "kind": "Judge, based on Mill",
+    "what": "Rules on the likely results for everyone, as things looked at that moment.",
+    "why": "This judge puts likely harm first, but guards against simple head-counting.",
+    "gotcha": "The id inside the file is judge_b, but config.yaml uses the file name. Likelihoods must be in words, not invented numbers."
+  },
+  "judge_c_power_and_responsibility": {
+    "kind": "Judge, based on Arendt",
+    "what": "Rules on whether shared political life was kept or replaced by violence, and on what each person must answer for.",
+    "why": "This is the only judge asked to share out blame among everyone involved, not Jon alone.",
+    "gotcha": "The id inside the file is judge_c, but config.yaml uses the file name. The phrase 'banality of evil' may not be used as a slogan."
+  },
+  "charge_sheet": {
+    "status": "Not used by the code yet",
+    "kind": "Case file, sent as the user message",
+    "what": "The question, the agreed facts F1 to F8, the open questions Q1 to Q6 and the evidence rules R1 to R5.",
+    "why": "Every advocate and judge must work from the same facts. If versions differ, the rulings cannot be compared.",
+    "gotcha": "Answers cite facts by number. Do not renumber F1 to F8."
+  },
+  "advocate_output": {
+    "status": "Not used by the code yet",
+    "kind": "Format instructions, added after an advocate prompt",
+    "what": "Asks for five sections: Position, Argument, Strongest point against you, Doubt, Closing.",
+    "why": "Fixed headings let the program check an argument and show all four side by side.",
+    "gotcha": "The heading text and order are a contract with the code that will check answers. The closing has a limit of 120 words."
+  },
+  "judge_output": {
+    "status": "Not used by the code yet",
+    "kind": "Format instructions, added after a judge prompt",
+    "what": "Asks for five sections: Verdict, Main principle, Reasons, Strongest objection, Doubt.",
+    "why": "A fixed Verdict section lets the program read the ruling without guessing.",
+    "gotcha": "The verdict must be exactly JUSTIFIED or NOT JUSTIFIED. The first is contained in the second, so compare the whole text; do not search for the word."
+  },
+  "config": {
+    "status": "Not used by the code yet",
+    "kind": "Settings file",
+    "what": "Sets the default model, the temperature and, if wanted, a different model for each role.",
+    "why": "Models can be swapped or compared without touching the code.",
+    "gotcha": "Judges are listed by file name (judge_a_duty_and_right), but load_personas gives them the ids judge_a, judge_b and judge_c. Until one side changes, looking up a judge by id will miss its own model."
+  },
+  "env": {
+    "status": "Not used by the code yet",
+    "kind": "Template for a private file",
+    "what": "Shows the one secret the program needs: OPENROUTER_API_KEY.",
+    "why": "Copy it to .env and put the key there. Git ignores .env, so the key stays off GitHub.",
+    "gotcha": "Never put a real key in .env.example. That file is public."
+  },
+  "pyproject": {
+    "kind": "Package settings",
+    "what": "Lists the Python version, the packages to install and where pytest finds the tests.",
+    "why": "One install command sets up the same environment for everyone.",
+    "gotcha": "openai, python-dotenv and pyyaml are listed for the pipeline, but no code imports them yet."
+  },
+  "runs": {
+    "status": "Not used by the code yet",
+    "kind": "Output folder",
+    "what": "Will hold the transcripts, with one folder for each run.",
+    "why": "Keeps results out of the source folders.",
+    "gotcha": "Git ignores everything in it except .gitkeep. A sample run you want to share must be saved somewhere else."
+  }
+}

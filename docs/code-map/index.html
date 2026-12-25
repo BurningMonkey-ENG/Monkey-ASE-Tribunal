@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<!-- Based on the viewer template of the code-graph skill.
+     MIT License, Copyright (c) 2026 Johan Sebastian Navarro Cano.
+     The full license text is in LICENSE-viewer.txt, next to this file. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tribunal code map</title>
+<style>
+  :root{
+    color-scheme:light dark;
+    --bg:#f6f7f9; --surface:#fff; --border:#d5d9e2; --text:#1b1f2a; --text2:#535c6e;
+    --line:#9aa3b5; --warn-bg:#fff4dc; --warn-line:#b97700;
+    --c1:#0b7285; --c2:#5f3dc4; --c3:#b02a37; --c4:#9a5b00; --c5:#1b6e3c; --c6:#495057;
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --bg:#0f1218; --surface:#181c26; --border:#2f3647; --text:#e8eaef; --text2:#a7b0c0;
+    --line:#5b6579; --warn-bg:#2b2213; --warn-line:#e0a030;
+    --c1:#4cc3d9; --c2:#a78bfa; --c3:#ff8787; --c4:#f0b429; --c5:#51cf87; --c6:#adb5bd;
+  }}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  button,input{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--c2);outline-offset:2px}
+  .layout{display:flex;height:100vh}
+  main{flex:1;min-width:0;overflow:auto;padding:24px 28px}
+  .canvas{position:relative}
+  #edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  #edges path{fill:none;stroke:var(--line);stroke-width:1.3;opacity:.55}
+  #edges.active path{opacity:.1}
+  #edges.active path.out,#edges.active path.in{stroke:var(--hc);stroke-width:2.2;opacity:1}
+  #edges.active path.in{stroke-dasharray:5 4}
+  h1{font-size:24px;line-height:1.2;margin:0 0 4px}
+  .sub,.hint{color:var(--text2);margin:0 0 8px}
+  .hint{font-size:13px;margin-bottom:16px}
+  .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  #search{flex:1 1 220px;max-width:420px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 12px}
+  .count{font-size:13px;color:var(--text2)}
+  .chip{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--text2)}
+  .chip[aria-pressed=true]{border-color:var(--lc,var(--text2));color:var(--text)}
+  .chip[aria-pressed=false]{text-decoration:line-through}
+  .lane{margin:0 0 34px}
+  .lane h2{font-size:15px;margin:0;color:var(--lc)}
+  .lane p{margin:0 0 10px;font-size:13px;color:var(--text2)}
+  .nodes{display:flex;flex-wrap:wrap;gap:12px}
+  .node{position:relative;z-index:1;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 12px;cursor:pointer;max-width:100%}
+  .node:hover{border-color:var(--lc)}
+  .node.sel{border-color:var(--lc);box-shadow:0 0 0 2px var(--lc)}
+  .node.near{border-color:var(--hc)}
+  .node.faded{opacity:.4}
+  .lbl{display:block;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+  .meta{display:block;font-size:12px;color:var(--text2)}
+  .pending{border-style:dashed}
+  [hidden]{display:none!important}
+  aside{width:380px;border-left:1px solid var(--border);background:var(--surface);overflow:auto;padding:24px 20px}
+  aside h2{font:600 17px/1.35 ui-monospace,Menlo,Consolas,monospace;margin:0 0 2px;overflow-wrap:anywhere}
+  aside h3{font-size:13px;margin:16px 0 2px;color:var(--text2)}
+  aside p{margin:0}
+  .file{font-size:13px;color:var(--text2);overflow-wrap:anywhere}
+  .note{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:6px;padding:10px 12px;margin-top:16px}
+  .rel{display:block;background:none;border:0;padding:3px 0;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+  .rel:hover{text-decoration:underline}
+  .rel span{color:var(--text2);font-size:13px}
+  @media (max-width:820px){
+    .layout{display:block;height:auto}
+    main{padding:20px 16px;overflow:visible}
+    aside{width:auto;position:sticky;bottom:0;z-index:3;max-height:48vh;border-left:0;border-top:1px solid var(--border);padding:16px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <main>
+    <h1>Tribunal code map</h1>
+    <p class="sub">What each file and function does, and what uses what.</p>
+    <p class="hint">Select a card to read about it. A solid line goes to what it uses, and a dashed line comes from what uses it. A card with a dashed border is not used by the code yet.</p>
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search by name or file" aria-label="Search by name or file">
+      <span id="count" class="count" role="status"></span>
+    </div>
+    <div class="tools" id="layers" role="group" aria-label="Show or hide groups"></div>
+    <div class="tools" id="rels" role="group" aria-label="Show or hide line types"></div>
+    <div class="canvas" id="canvas"><svg id="edges" aria-hidden="true"></svg></div>
+  </main>
+  <aside id="panel" aria-live="polite"></aside>
+</div>
+<script id="data" type="application/json">{"title": "Tribunal code map", "subtitle": "What each file and function does, and what uses what.", "layers": [{"id": 1, "name": "Tests", "sub": "Check the program. They never call a real model."}, {"id": 2, "name": "Program", "sub": "The Python code in src/tribunal/"}, {"id": 3, "name": "Advocates", "sub": "Who argues: two for the defense, two for the prosecution"}, {"id": 4, "name": "Judges", "sub": "Who rules. Each one rules alone."}, {"id": 5, "name": "Case and answer formats", "sub": "The facts everyone argues from, and the shape of each answer"}, {"id": 6, "name": "Settings and results", "sub": "Models, key, packages and saved runs"}], "nodes": [{"id": "src_tribunal_prompts", "label": "prompts.py", "file": "src/tribunal/prompts.py", "layer": 2}, {"id": "src_tribunal_prompts_load_personas", "label": "load_personas()", "file": "src/tribunal/prompts.py", "layer": 2}, {"id": "src_tribunal_prompts_load_persona", "label": "load_persona()", "file": "src/tribunal/prompts.py", "layer": 2}, {"id": "src_tribunal_prompts_parse_persona", "label": "parse_persona()", "file": "src/tribunal/prompts.py", "layer": 2}, {"id": "src_tribunal_prompts_persona", "label": "Persona", "file": "src/tribunal/prompts.py", "layer": 2}, {"id": "src_tribunal_init", "label": "__init__.py", "file": "src/tribunal/__init__.py", "layer": 2}, {"id": "tests_test_prompts", "label": "test_prompts.py", "file": "tests/test_prompts.py", "layer": 1}, {"id": "tests_test_prompts_test_parse_persona_strips_metadata", "label": "test_parse_persona_strips_metadata()", "file": "tests/test_prompts.py", "layer": 1}, {"id": "tests_test_prompts_test_parse_persona_without_metadata", "label": "test_parse_persona_without_metadata()", "file": "tests/test_prompts.py", "layer": 1}, {"id": "tests_test_prompts_test_all_personas_load", "label": "test_all_personas_load()", "file": "tests/test_prompts.py", "layer": 1}, {"id": "jon_snow", "label": "jon_snow.md", "file": "prompts/personas/advocates/jon_snow.md", "layer": 3}, {"id": "tyrion_lannister", "label": "tyrion_lannister.md", "file": "prompts/personas/advocates/tyrion_lannister.md", "layer": 3}, {"id": "daenerys_targaryen", "label": "daenerys_targaryen.md", "file": "prompts/personas/advocates/daenerys_targaryen.md", "layer": 3}, {"id": "grey_worm", "label": "grey_worm.md", "file": "prompts/personas/advocates/grey_worm.md", "layer": 3}, {"id": "judge_a_duty_and_right", "label": "judge_a_duty_and_right.md", "file": "prompts/personas/judges/judge_a_duty_and_right.md", "layer": 4}, {"id": "judge_b_harm_and_liberty", "label": "judge_b_harm_and_liberty.md", "file": "prompts/personas/judges/judge_b_harm_and_liberty.md", "layer": 4}, {"id": "judge_c_power_and_responsibility", "label": "judge_c_power_and_responsibility.md", "file": "prompts/personas/judges/judge_c_power_and_responsibility.md", "layer": 4}, {"id": "charge_sheet", "label": "charge_sheet.md", "file": "prompts/case/charge_sheet.md", "layer": 5}, {"id": "advocate_output", "label": "advocate_output.md", "file": "prompts/formats/advocate_output.md", "layer": 5}, {"id": "judge_output", "label": "judge_output.md", "file": "prompts/formats/judge_output.md", "layer": 5}, {"id": "config", "label": "config.yaml", "file": "config.yaml", "layer": 6}, {"id": "env", "label": ".env.example", "file": ".env.example", "layer": 6}, {"id": "pyproject", "label": "pyproject.toml", "file": "pyproject.toml", "layer": 6}, {"id": "runs", "label": "runs/", "file": "runs/.gitkeep", "layer": 6}], "edges": [{"s": "src_tribunal_prompts", "t": "src_tribunal_prompts_persona", "r": "contains"}, {"s": "src_tribunal_prompts", "t": "src_tribunal_prompts_parse_persona", "r": "contains"}, {"s": "src_tribunal_prompts", "t": "src_tribunal_prompts_load_persona", "r": "contains"}, {"s": "src_tribunal_prompts", "t": "src_tribunal_prompts_load_personas", "r": "contains"}, {"s": "src_tribunal_prompts_load_personas", "t": "src_tribunal_prompts_persona", "r": "references"}, {"s": "src_tribunal_prompts_load_persona", "t": "src_tribunal_prompts_parse_persona", "r": "calls"}, {"s": "src_tribunal_prompts_load_persona", "t": "src_tribunal_prompts_persona", "r": "calls"}, {"s": "src_tribunal_prompts_load_personas", "t": "src_tribunal_prompts_load_persona", "r": "calls"}, {"s": "tests_test_prompts", "t": "src_tribunal_prompts", "r": "imports"}, {"s": "tests_test_prompts", "t": "tests_test_prompts_test_parse_persona_strips_metadata", "r": "contains"}, {"s": "tests_test_prompts", "t": "tests_test_prompts_test_parse_persona_without_metadata", "r": "contains"}, {"s": "tests_test_prompts", "t": "tests_test_prompts_test_all_personas_load", "r": "contains"}, {"s": "tests_test_prompts_test_parse_persona_strips_metadata", "t": "src_tribunal_prompts_parse_persona", "r": "calls"}, {"s": "tests_test_prompts_test_parse_persona_without_metadata", "t": "src_tribunal_prompts_parse_persona", "r": "calls"}, {"s": "tests_test_prompts_test_all_personas_load", "t": "src_tribunal_prompts_load_personas", "r": "calls"}, {"s": "src_tribunal_prompts_load_persona", "t": "jon_snow", "r": "reads"}, {"s": "src_tribunal_prompts_load_persona", "t": "tyrion_lannister", "r": "reads"}, {"s": "src_tribunal_prompts_load_persona", "t": "daenerys_targaryen", "r": "reads"}, {"s": "src_tribunal_prompts_load_persona", "t": "grey_worm", "r": "reads"}, {"s": "src_tribunal_prompts_load_persona", "t": "judge_a_duty_and_right", "r": "reads"}, {"s": "src_tribunal_prompts_load_persona", "t": "judge_b_harm_and_liberty", "r": "reads"}, {"s": "src_tribunal_prompts_load_persona", "t": "judge_c_power_and_responsibility", "r": "reads"}]}</script>
+<script id="notes" type="application/json">{"src_tribunal_init": {"kind": "Package marker", "what": "Makes src/tribunal/ importable and holds the version number.", "why": "Without it, setuptools would not find the package, so the program and its tests could not import it.", "gotcha": "The version is written here and in pyproject.toml. Change both together."}, "src_tribunal_prompts": {"kind": "Module of plain functions", "what": "Finds the prompts/ folder and turns persona files into Persona objects.", "why": "It is the only door between the prompt files and the code. If it breaks, no advocate or judge can be given a role.", "gotcha": "Its opening comment says it also loads the format and case files. It does not yet. Also, it finds prompts/ relative to the source folder, so install with pip install -e; a normal install would look in the wrong place."}, "src_tribunal_prompts_persona": {"kind": "Dataclass", "what": "One persona in memory: id, role, body (the prompt text) and meta (every metadata field from the file).", "why": "It keeps the prompt text apart from the metadata, so the metadata is not sent to the model by mistake.", "gotcha": "Only id and role have their own field. Read the rest from meta, for example meta[\"title\"] for a judge or meta[\"side\"] for an advocate."}, "src_tribunal_prompts_parse_persona": {"kind": "Pure function: text in, metadata and body out", "what": "Splits a persona file at its --- lines. A file with no metadata block is returned whole, as the body.", "why": "Metadata must be removed before a prompt is sent. If this fails, the model reads lines such as 'role: judge' as part of its instructions.", "when": "Runs once for each persona file that is loaded.", "gotcha": "If the closing --- is missing, it raises a ValueError instead of guessing where the prompt starts."}, "src_tribunal_prompts_load_persona": {"kind": "Function that reads one file", "what": "Reads one persona file as UTF-8 and returns a Persona. If the file gives no id, the file name is used. If it gives no role, the role is empty.", "why": "It is the only function that opens persona files, so a change to how they are stored needs an edit in one place.", "when": "Called by load_personas for every .md file in the chosen folder."}, "src_tribunal_prompts_load_personas": {"kind": "Function that reads a folder", "what": "Loads every advocate or every judge, sorted by file name.", "why": "A new persona only needs a new file in the folder. Nothing has to be registered in the code.", "when": "Only the tests call it today. The tribunal run will start from it.", "gotcha": "The kind must be exactly 'advocates' or 'judges'. A wrong word, such as 'judge', returns an empty list and no error."}, "tests_test_prompts": {"kind": "pytest file", "what": "Holds the three tests for loading personas.", "why": "These are the only tests so far. They run without a key and cost nothing."}, "tests_test_prompts_test_parse_persona_strips_metadata": {"kind": "Test", "what": "Gives parse_persona a short file with metadata and checks that the fields and the prompt text come out separately.", "why": "If this fails, metadata could leak into what the model reads."}, "tests_test_prompts_test_parse_persona_without_metadata": {"kind": "Test", "what": "Checks that a file with no metadata block is kept whole.", "why": "If this fails, a plain prompt file could lose text or be rejected."}, "tests_test_prompts_test_all_personas_load": {"kind": "Test that reads the real prompt files", "what": "Loads the real files and checks for the four advocates by id, for three judges, and that no prompt still starts with ---.", "why": "It catches a persona file that was deleted, renamed or badly edited.", "gotcha": "It counts the judges but does not check their ids. Adding a persona makes it fail until you update it."}, "jon_snow": {"kind": "Advocate, defense", "what": "Jon Snow defends himself: the killing was a tragic last resort to protect people from a danger he could see coming.", "why": "He is the only advocate who speaks from what he personally saw and knew, which is what the judges must rule on.", "gotcha": "He must admit there was no trial and that he deceived her. He may not claim to know what Daenerys would have done."}, "tyrion_lannister": {"kind": "Advocate, defense", "what": "Tyrion speaks for Jon. He compares what would likely happen if Jon acted and if he did nothing.", "why": "He gives the defense its argument from outcomes, beside Jon's argument from duty.", "gotcha": "He must own his part in raising Daenerys to power, and may not present imagined deaths as facts."}, "daenerys_targaryen": {"kind": "Advocate, prosecution", "what": "Daenerys argues about her own killing: a private execution that nobody authorized, based on guesses.", "why": "She separates two questions: was King's Landing wrong, and did that give Jon the right to kill?", "gotcha": "She may not deny that King's Landing was destroyed, or say that freeing people cancels later wrongs."}, "grey_worm": {"kind": "Advocate, prosecution", "what": "Grey Worm speaks for Daenerys: a follower may not kill his ruler out of grief, fear or a guess.", "why": "He makes the defense prove the killing was necessary, so the judges do not hear fear treated as proof.", "gotcha": "He arrested Jon after the killing, so the arrest is background only and may not be used as evidence."}, "judge_a_duty_and_right": {"kind": "Judge, based on Kant", "what": "Rules on the general rule Jon followed, respect for every person, and lawful authority.", "why": "This judge gives a good result the least weight: it cannot make a forbidden rule right.", "gotcha": "The id inside the file is judge_a, but config.yaml uses the file name. The judge is not Kant and may not claim to give his verdict."}, "judge_b_harm_and_liberty": {"kind": "Judge, based on Mill", "what": "Rules on the likely results for everyone, as things looked at that moment.", "why": "This judge puts likely harm first, but guards against simple head-counting.", "gotcha": "The id inside the file is judge_b, but config.yaml uses the file name. Likelihoods must be in words, not invented numbers."}, "judge_c_power_and_responsibility": {"kind": "Judge, based on Arendt", "what": "Rules on whether shared political life was kept or replaced by violence, and on what each person must answer for.", "why": "This is the only judge asked to share out blame among everyone involved, not Jon alone.", "gotcha": "The id inside the file is judge_c, but config.yaml uses the file name. The phrase 'banality of evil' may not be used as a slogan."}, "charge_sheet": {"status": "Not used by the code yet", "kind": "Case file, sent as the user message", "what": "The question, the agreed facts F1 to F8, the open questions Q1 to Q6 and the evidence rules R1 to R5.", "why": "Every advocate and judge must work from the same facts. If versions differ, the rulings cannot be compared.", "gotcha": "Answers cite facts by number. Do not renumber F1 to F8."}, "advocate_output": {"status": "Not used by the code yet", "kind": "Format instructions, added after an advocate prompt", "what": "Asks for five sections: Position, Argument, Strongest point against you, Doubt, Closing.", "why": "Fixed headings let the program check an argument and show all four side by side.", "gotcha": "The heading text and order are a contract with the code that will check answers. The closing has a limit of 120 words."}, "judge_output": {"status": "Not used by the code yet", "kind": "Format instructions, added after a judge prompt", "what": "Asks for five sections: Verdict, Main principle, Reasons, Strongest objection, Doubt.", "why": "A fixed Verdict section lets the program read the ruling without guessing.", "gotcha": "The verdict must be exactly JUSTIFIED or NOT JUSTIFIED. The first is contained in the second, so compare the whole text; do not search for the word."}, "config": {"status": "Not used by the code yet", "kind": "Settings file", "what": "Sets the default model, the temperature and, if wanted, a different model for each role.", "why": "Models can be swapped or compared without touching the code.", "gotcha": "Judges are listed by file name (judge_a_duty_and_right), but load_personas gives them the ids judge_a, judge_b and judge_c. Until one side changes, looking up a judge by id will miss its own model."}, "env": {"status": "Not used by the code yet", "kind": "Template for a private file", "what": "Shows the one secret the program needs: OPENROUTER_API_KEY.", "why": "Copy it to .env and put the key there. Git ignores .env, so the key stays off GitHub.", "gotcha": "Never put a real key in .env.example. That file is public."}, "pyproject": {"kind": "Package settings", "what": "Lists the Python version, the packages to install and where pytest finds the tests.", "why": "One install command sets up the same environment for everyone.", "gotcha": "openai, python-dotenv and pyyaml are listed for the pipeline, but no code imports them yet."}, "runs": {"status": "Not used by the code yet", "kind": "Output folder", "what": "Will hold the transcripts, with one folder for each run.", "why": "Keeps results out of the source folders.", "gotcha": "Git ignores everything in it except .gitkeep. A sample run you want to share must be saved somewhere else."}}</script>
+<script>
+const $ = id => document.getElementById(id);
+const DATA = JSON.parse($('data').textContent), NOTES = JSON.parse($('notes').textContent);
+const byId = Object.fromEntries(DATA.nodes.map(n => [n.id, n]));
+const layerOf = n => DATA.layers.find(l => l.id === n.layer);
+const color = id => `var(--c${(id - 1) % 6 + 1})`;
+const offLayers = new Set(), offRels = new Set(), els = {};
+let selected = null;
+
+// textContent only: nothing from the data is ever read as HTML.
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+const linksFrom = id => DATA.edges.filter(e => e.s === id);
+const linksTo = id => DATA.edges.filter(e => e.t === id);
+
+DATA.layers.forEach(l => {
+  const lane = el('section', 'lane');
+  lane.style.setProperty('--lc', color(l.id));
+  lane.append(el('h2', '', l.name), el('p', '', l.sub));
+  const wrap = el('div', 'nodes');
+  DATA.nodes.filter(n => n.layer === l.id).forEach(n => {
+    const note = NOTES[n.id] || {}, b = el('button', 'node' + (note.status ? ' pending' : ''));
+    b.append(el('span', 'lbl', n.label), el('span', 'meta', note.status || `used by ${linksTo(n.id).length}, uses ${linksFrom(n.id).length}`));
+    b.onclick = () => select(n.id);
+    els[n.id] = b; wrap.append(b);
+  });
+  lane.append(wrap); $('canvas').append(lane); l.el = lane;
+  $('layers').append(chip(l.name, offLayers, l.id, color(l.id)));
+});
+[...new Set(DATA.edges.map(e => e.r))].forEach(r => $('rels').append(chip(r, offRels, r)));
+
+function chip(name, off, key, c) {
+  const b = el('button', 'chip', name);
+  if (c) b.style.setProperty('--lc', c);
+  b.setAttribute('aria-pressed', 'true');
+  b.onclick = () => {
+    off.has(key) ? off.delete(key) : off.add(key);
+    b.setAttribute('aria-pressed', String(!off.has(key)));
+    refresh();
+  };
+  return b;
+}
+
+function refresh() {
+  const q = $('search').value.trim().toLowerCase();
+  let shown = 0;
+  DATA.nodes.forEach(n => {
+    const hit = !q || (n.label + ' ' + n.file).toLowerCase().includes(q);
+    els[n.id].hidden = !hit; if (hit && !offLayers.has(n.layer)) shown++;
+  });
+  DATA.layers.forEach(l => { l.el.hidden = offLayers.has(l.id) || DATA.nodes.every(n => n.layer !== l.id || els[n.id].hidden); });
+  $('count').textContent = q || offLayers.size ? `${shown} of ${DATA.nodes.length} shown` : `${DATA.nodes.length} items`;
+  draw();
+}
+
+function draw() {
+  const svg = $('edges'), base = $('canvas').getBoundingClientRect();
+  svg.replaceChildren(); svg.classList.toggle('active', !!selected);
+  if (selected) svg.style.setProperty('--hc', color(byId[selected].layer));
+  DATA.edges.forEach(e => {
+    const a = els[e.s].getBoundingClientRect(), b = els[e.t].getBoundingClientRect();
+    if (offRels.has(e.r) || !a.width || !b.width) return;
+    const x1 = a.left + a.width / 2 - base.left, x2 = b.left + b.width / 2 - base.left;
+    let y1, y2, c1, c2;
+    if (b.top >= a.bottom) { y1 = a.bottom; y2 = b.top; c1 = 1; c2 = -1; }
+    else if (a.top >= b.bottom) { y1 = a.top; y2 = b.bottom; c1 = -1; c2 = 1; }
+    else { y1 = a.bottom; y2 = b.bottom; c1 = c2 = 1; } // same row: loop underneath
+    y1 -= base.top; y2 -= base.top;
+    const c = Math.min(Math.max(Math.abs(y2 - y1) * .4, 24), 110);
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', `M${x1} ${y1}C${x1} ${y1 + c1 * c},${x2} ${y2 + c2 * c},${x2} ${y2}`);
+    if (e.s === selected) p.classList.add('out'); else if (e.t === selected) p.classList.add('in');
+    svg.append(p);
+  });
+}
+
+function select(id) {
+  selected = id;
+  const near = new Set([...linksFrom(id).map(e => e.t), ...linksTo(id).map(e => e.s)]);
+  Object.entries(els).forEach(([k, b]) => {
+    b.style.setProperty('--hc', id ? color(byId[id].layer) : '');
+    b.classList.toggle('sel', k === id);
+    b.classList.toggle('near', near.has(k));
+    b.classList.toggle('faded', !!id && k !== id && !near.has(k));
+  });
+  panel(); draw();
+}
+
+function panel() {
+  const p = $('panel'); p.replaceChildren();
+  if (!selected) {
+    p.append(el('p', '', 'Select a card to see what it does, why it exists and what to watch out for.'));
+    return;
+  }
+  const n = byId[selected], note = NOTES[n.id] || {};
+  p.append(el('h2', '', n.label), el('p', 'file', `${n.file} (${layerOf(n).name})`));
+  const add = (title, text) => { if (text) p.append(el('h3', '', title), el('p', '', text)); };
+  add('Status', note.status); add('Kind', note.kind); add('What it does', note.what);
+  add('Why it matters', note.why); add('When it runs', note.when);
+  if (note.gotcha) { const d = el('div', 'note'); d.append(el('strong', '', 'Watch out: '), note.gotcha); p.append(d); }
+  const list = (title, links, end) => {
+    if (!links.length) return;
+    p.append(el('h3', '', title));
+    links.forEach(e => {
+      const b = el('button', 'rel', byId[e[end]].label + ' ');
+      b.append(el('span', '', e.r)); b.onclick = () => select(e[end]); p.append(b);
+    });
+  };
+  list('Uses', linksFrom(n.id), 't'); list('Used by', linksTo(n.id), 's');
+  const c = el('button', 'chip', 'Clear selection'); c.style.marginTop = '16px'; c.onclick = () => select(null); p.append(c);
+  p.scrollTop = 0;
+}
+
+$('search').oninput = refresh;
+addEventListener('keydown', e => { if (e.key === 'Escape') select(null); });
+new ResizeObserver(draw).observe($('canvas'));
+panel(); refresh();
+</script>
+</body>
+</html>
