@@ -1,0 +1,18 @@
+# Which OpenRouter model plays each role.
+# Model ids: https://openrouter.ai/models
+default_model: openai/gpt-4o-mini
+
+temperature: 0.7
+
+advocates:
+  jon_snow: {}
+  tyrion_lannister: {}
+  daenerys_targaryen: {}
+  grey_worm: {}
+
+judges:
+  judge_a_duty_and_right: {}
+  judge_b_harm_and_liberty: {}
+  judge_c_power_and_responsibility: {}
+# To give a role its own model:
+#   jon_snow: {model: anthropic/claude-sonnet-4.5}
